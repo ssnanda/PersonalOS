@@ -1,0 +1,7 @@
+/target/
+/installer/target/
+/build/work/
+/build/downloads/
+/build/output/
+*.iso
+*.qcow2
