@@ -1,0 +1,13 @@
+# Milestone 001 — v0.1.0
+- [x] Prepare repository scaffold locally
+- [x] Record approved decisions locally
+- [x] Integrate scaffold into Git repository
+- [ ] Pin and verify upstream sources and toolchain
+- [ ] Implement reproducible build orchestration
+- [ ] Build kernel and minimal glibc/systemd userspace
+- [ ] Define Btrfs storage and rollback layout
+- [ ] Integrate UEFI boot and live ISO
+- [ ] Implement guided Rust installer
+- [ ] Validate QEMU/HVF boot and persistent installation
+- [ ] Enable network and development tools
+- [ ] Rebuild ISO inside installed PersonalOS
