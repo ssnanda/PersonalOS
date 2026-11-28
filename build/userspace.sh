@@ -63,5 +63,5 @@ DESTDIR="$root" meson install -C "$work/systemd" --no-rebuild
 bash "$repo/build/configure-rootfs.sh" "$root"
 bash "$repo/build/check-rootfs.sh" "$root"
 mkdir -p "$repo/build/output"
-mksquashfs "$root" "$work/rootfs.squashfs" -noappend -all-root -all-time "$SOURCE_DATE_EPOCH" -mkfs-time "$SOURCE_DATE_EPOCH" -comp zstd -processors "$JOBS"
+env -u SOURCE_DATE_EPOCH mksquashfs "$root" "$work/rootfs.squashfs" -noappend -all-root -all-time "$SOURCE_DATE_EPOCH" -mkfs-time "$SOURCE_DATE_EPOCH" -comp zstd -processors "$JOBS"
 install -m 0644 "$work/rootfs.squashfs" "$repo/build/output/rootfs.squashfs"
