@@ -1,0 +1,35 @@
+#!/bin/sh
+# Live initramfs entry point. Requires static BusyBox, mount utilities and
+# built-in kernel support for ISO9660, squashfs, overlayfs and VM storage.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+fail() { echo "PersonalOS live boot: $*" >&2; exec sh; }
+mkdir -p /proc /sys /dev /run /media /lower /rw /newroot
+mount -t proc proc /proc || fail "cannot mount proc"
+mount -t sysfs sysfs /sys || fail "cannot mount sysfs"
+mount -t devtmpfs devtmpfs /dev || fail "cannot mount devtmpfs"
+mount -t tmpfs tmpfs /rw || fail "cannot allocate writable layer"
+found=
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  for device in /dev/sr* /dev/vd* /dev/sd*; do
+    [ -b "$device" ] || continue
+    if mount -t iso9660 -o ro "$device" /media 2>/dev/null; then
+      if [ -f /media/rootfs.squashfs ]; then found=yes; break; fi
+      umount /media
+    fi
+  done
+  [ "$found" = yes ] && break
+  sleep 1
+done
+[ "$found" = yes ] || fail "live media not found"
+mount -t squashfs -o loop,ro /media/rootfs.squashfs /lower || fail "cannot mount root filesystem"
+mkdir -p /rw/upper /rw/work
+mount -t overlay overlay -o lowerdir=/lower,upperdir=/rw/upper,workdir=/rw/work /newroot || fail "cannot create live root"
+[ -x /newroot/sbin/init ] || fail "system init missing"
+mkdir -p /newroot/dev /newroot/proc /newroot/sys /newroot/run
+mount -t tmpfs tmpfs /newroot/run || fail "cannot mount runtime filesystem"
+mkdir -p /newroot/run/live/media /newroot/run/live/lower /newroot/run/live/rw
+mount --move /media /newroot/run/live/media || fail "cannot preserve live media"
+mount --move /lower /newroot/run/live/lower || fail "cannot preserve base filesystem"
+mount --move /rw /newroot/run/live/rw || fail "cannot preserve writable layer"
+for dir in dev proc sys; do mount --move "/$dir" "/newroot/$dir" || fail "cannot move $dir"; done
+exec switch_root /newroot /sbin/init
