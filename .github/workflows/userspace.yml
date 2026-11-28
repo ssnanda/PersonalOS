@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'build/acquire-sources.py'
       - 'build/userspace.sh'
       - 'build/dependencies.sh'
       - 'build/meson-cross.py'
