@@ -35,9 +35,32 @@ if [[ "$mode" == remote ]]; then
     echo "ERROR: local HEAD differs from $upstream; push the commit first." >&2
     exit 1
   }
+  previous_run="$(gh run list --workflow iso.yml --branch "$branch" --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
   gh workflow run iso.yml --ref "$branch"
   echo "Triggered the Development ISO build for $branch."
-  echo 'Follow it with: gh run watch'
+  run_id=
+  attempt=1
+  while [[ "$attempt" -le 30 ]]; do
+    run_id="$(gh run list --workflow iso.yml --branch "$branch" --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+    if [[ -n "$run_id" && "$run_id" != "$previous_run" ]]; then break; fi
+    sleep 2
+    attempt=$((attempt + 1))
+  done
+  [[ -n "$run_id" && "$run_id" != "$previous_run" ]] || {
+    echo 'ERROR: dispatched workflow did not appear within 60 seconds.' >&2
+    exit 1
+  }
+  echo "Monitoring workflow run $run_id end to end..."
+  set +e
+  gh run watch "$run_id" --exit-status --compact
+  run_status=$?
+  set -e
+  if [[ "$run_status" -ne 0 ]]; then
+    gh run view "$run_id" --log-failed
+    exit "$run_status"
+  fi
+  gh run view "$run_id"
+  echo "Validated ISO artifact is ready. Download it with: gh run download $run_id --name personalos-development-iso"
   exit 0
 fi
 

@@ -6,15 +6,20 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 export LC_ALL=C TZ=UTC
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-python3 - "$repo/build/source-lock.json" "$work/kernel-lock.json" <<'PY'
+if [[ -n "${KERNEL_SOURCE:-}" ]]; then
+  src="$(realpath "$KERNEL_SOURCE")"
+  [[ -f "$src/Makefile" ]] || { echo "Invalid KERNEL_SOURCE: $src" >&2; exit 1; }
+else
+  python3 - "$repo/build/source-lock.json" "$work/kernel-lock.json" <<'PY'
 import json, sys
 data=json.load(open(sys.argv[1]))
 entries=[s for s in data["sources"] if s["name"]=="linux"]
 assert len(entries)==1
 json.dump({"sources":entries},open(sys.argv[2],"w"))
 PY
-python3 "$repo/build/acquire-sources.py" "$work/kernel-lock.json" "$work/sources"
-src="$work/sources/linux"
+  python3 "$repo/build/acquire-sources.py" "$work/kernel-lock.json" "$work/sources"
+  src="$work/sources/linux"
+fi
 obj="$work/obj"
 mkdir "$obj"
 make -C "$src" O="$obj" ARCH=x86_64 x86_64_defconfig

@@ -26,10 +26,11 @@ def main():
     seen = set()
     for item in entries:
         name, url, digest = (item[k] for k in ("name", "url", "sha256"))
+        urls = [url, *item.get("mirrors", [])]
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", name) or name in seen:
             raise ValueError("Invalid or duplicate source name")
         seen.add(name)
-        if urllib.parse.urlsplit(url).scheme != "https" or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        if not urls or any(urllib.parse.urlsplit(candidate).scheme != "https" for candidate in urls) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ValueError("HTTPS and verified SHA-256 required")
         target = dest / name
         if target.exists() or target.is_symlink():
@@ -37,18 +38,25 @@ def main():
         with tempfile.TemporaryDirectory(dir=dest) as tmp:
             tmp = pathlib.Path(tmp)
             archive = tmp / "source.tar"
-            for attempt in range(5):
-                try:
-                    with urllib.request.urlopen(url, timeout=120) as response, archive.open("wb") as out:
-                        if urllib.parse.urlsplit(response.geturl()).scheme != "https":
-                            raise ValueError("Insecure redirect")
-                        shutil.copyfileobj(response, out)
+            downloaded = False
+            last_error = None
+            for attempt in range(3):
+                for candidate in urls:
+                    try:
+                        with urllib.request.urlopen(candidate, timeout=120) as response, archive.open("wb") as out:
+                            if urllib.parse.urlsplit(response.geturl()).scheme != "https":
+                                raise ValueError("Insecure redirect")
+                            shutil.copyfileobj(response, out)
+                        downloaded = True
+                        break
+                    except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                        last_error = exc
+                        print(f"Download failed for {name} from {candidate}: {exc}; trying next source", flush=True)
+                if downloaded:
                     break
-                except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
-                    if attempt == 4:
-                        raise
-                    print(f"Download failed for {name}: {exc}; retrying", flush=True)
-                    time.sleep(2 ** (attempt + 1))
+                time.sleep(2 ** (attempt + 1))
+            if not downloaded:
+                raise last_error
             with archive.open("rb") as f:
                 actual = hashlib.file_digest(f, "sha256").hexdigest()
             if actual != digest:
