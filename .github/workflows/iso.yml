@@ -8,21 +8,67 @@ permissions:
   contents: read
   actions: read
 jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kernel build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev dwarves
+      - name: Build development kernel
+        env:
+          SOURCE_DATE_EPOCH: '1795737600'
+          JOBS: '2'
+        run: bash build/kernel-from-lock.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: personalos-development-kernel
+          path: |
+            build/output/bzImage
+            build/output/kernel.config
+            build/output/kernel.sha256
+          if-no-files-found: error
+  userspace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install userspace build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y build-essential gcc-x86-64-linux-gnu g++-x86-64-linux-gnu binutils-x86-64-linux-gnu bison flex gawk texinfo autoconf automake libtool pkg-config meson ninja-build squashfs-tools gettext python3-jinja2 python3-pyelftools rsync gperf python3-pefile
+      - name: Acquire locked sources
+        run: python3 build/acquire-sources.py build/source-lock.json "$RUNNER_TEMP/personalos-sources"
+      - name: Prepare generated configure scripts
+        run: |
+          cd "$RUNNER_TEMP/personalos-sources/libcap-ng"
+          if [ ! -x configure ]; then
+            test -e NEWS || touch NEWS
+            autoreconf -fi
+          fi
+      - name: Build development root filesystem
+        env:
+          TOOLCHAIN: /usr
+          SOURCE_DATE_EPOCH: '1795737600'
+          JOBS: '2'
+        run: |
+          export SOURCES="$RUNNER_TEMP/personalos-sources"
+          bash build/userspace.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: personalos-development-rootfs
+          path: build/output/rootfs.squashfs
+          if-no-files-found: error
   iso:
+    needs: [kernel, userspace]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: personalos-development-kernel
-          run-id: 46171574454
-          github-token: ${{ github.token }}
           path: build/output
       - uses: actions/download-artifact@v4
         with:
           name: personalos-development-rootfs
-          run-id: 46171577170
-          github-token: ${{ github.token }}
           path: build/output
       - name: Install ISO tools
         run: sudo apt-get update && sudo apt-get install -y squashfs-tools xorriso mtools dosfstools cpio qemu-system-x86 ovmf
@@ -33,7 +79,7 @@ jobs:
           unsquashfs -d boot-inputs rootfs.squashfs usr/bin/busybox usr/lib/systemd/boot/efi
           test -s boot-inputs/usr/bin/busybox
           test -s boot-inputs/usr/lib/systemd/boot/efi/systemd-bootx64.efi
-      - name: Assemble live ISO
+      - name: Assemble and validate live ISO
         env:
           SOURCE_DATE_EPOCH: '1795737600'
           BUSYBOX_STATIC: ${{ github.workspace }}/build/output/boot-inputs/usr/bin/busybox
@@ -45,9 +91,6 @@ jobs:
         run: |
           bash build/make-initramfs.sh
           bash bin/build.sh --local
-      - name: Validate live boot in QEMU
-        timeout-minutes: 3
-        run: bash build/validate-qemu-boot.sh
       - name: Upload QEMU serial log
         if: always()
         uses: actions/upload-artifact@v4

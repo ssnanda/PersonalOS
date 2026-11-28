@@ -2,7 +2,7 @@
 set -euo pipefail
 root="$(realpath "${1:?Staging root required}")"
 [[ "$root" != / && -d "$root/usr/lib/systemd" ]]
-mkdir -p "$root/etc/systemd/network" "$root/etc/systemd/system" "$root/etc/systemd/system/multi-user.target.wants"
+mkdir -p "$root/etc/systemd/network" "$root/etc/systemd/system" "$root/etc/systemd/system/multi-user.target.wants" "$root/etc/systemd/system/serial-getty@.service.d"
 printf 'NAME=PersonalOS\nID=personalos\nVERSION_ID=0.1.0\nPRETTY_NAME="PersonalOS 0.1.0 (development)"\n' > "$root/etc/os-release"
 printf 'personalos\n' > "$root/etc/hostname"
 printf '127.0.0.1 localhost\n::1 localhost\n' > "$root/etc/hosts"
@@ -20,6 +20,11 @@ for unit in systemd-networkd.service systemd-resolved.service; do
 done
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 ln -sfn /usr/lib/systemd/system/multi-user.target "$root/etc/systemd/system/default.target"
+cat > "$root/etc/systemd/system/serial-getty@.service.d/personalos.conf" <<'EOF'
+[Service]
+ExecStart=
+ExecStart=-/usr/bin/getty -L 115200 %I vt220
+EOF
 cat > "$root/etc/systemd/system/personalos-boot-success.service" <<'EOF'
 [Unit]
 Description=Report a successful PersonalOS boot

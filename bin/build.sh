@@ -19,7 +19,13 @@ version="$(tr -d '[:space:]' < VERSION)"
 if [[ "$mode" == remote ]]; then
   command -v gh >/dev/null || { echo 'ERROR: GitHub CLI (gh) is required.' >&2; exit 1; }
   gh auth status
-  [[ -z "$(git status --porcelain)" ]] || { echo 'ERROR: commit changes first.' >&2; exit 1; }
+  if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
+    "$PWD/bin/bump.sh" --if-dirty
+  fi
+  [[ -z "$(git status --porcelain --untracked-files=normal)" ]] || {
+    echo 'ERROR: bump completed but the working tree is still dirty.' >&2
+    exit 1
+  }
   branch="$(git symbolic-ref --quiet --short HEAD)" || { echo 'ERROR: detached HEAD.' >&2; exit 1; }
   upstream="$(git rev-parse --abbrev-ref '@{upstream}' 2>/dev/null)" || {
     echo "ERROR: $branch has no upstream branch; push it first." >&2
