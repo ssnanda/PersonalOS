@@ -16,7 +16,8 @@ autobuild() (
   make -j"$JOBS"
   make DESTDIR="$root" install
 )
-autobuild libxcrypt --disable-static --disable-obsolete-api
+# Keep upstream warnings enabled, but tolerate the known newer libc strchr qualifier diagnostic.
+CFLAGS="${CFLAGS:--g -O2} -Wno-error=discarded-qualifiers" autobuild libxcrypt --disable-static --disable-obsolete-api
 test -f "$root/usr/include/crypt.h"
 autobuild libcap-ng --without-python
 autobuild util-linux --disable-all-programs --enable-libblkid --enable-libmount --enable-libuuid --disable-nls
