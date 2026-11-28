@@ -1,0 +1,59 @@
+name: Development ISO build
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/iso.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: personalos-development-kernel
+          run-id: 46171574454
+          github-token: ${{ github.token }}
+          path: build/output
+      - uses: actions/download-artifact@v4
+        with:
+          name: personalos-development-rootfs
+          run-id: 46171577170
+          github-token: ${{ github.token }}
+          path: build/output
+      - name: Install ISO tools
+        run: sudo apt-get update && sudo apt-get install -y squashfs-tools xorriso mtools dosfstools cpio qemu-system-x86 ovmf
+      - name: Prepare source-built boot inputs
+        run: |
+          cd build/output
+          sha256sum -c kernel.sha256
+          unsquashfs -d boot-inputs rootfs.squashfs usr/bin/busybox usr/lib/systemd/boot/efi
+          test -s boot-inputs/usr/bin/busybox
+          test -s boot-inputs/usr/lib/systemd/boot/efi/systemd-bootx64.efi
+      - name: Assemble live ISO
+        env:
+          SOURCE_DATE_EPOCH: '1795737600'
+          BUSYBOX_STATIC: ${{ github.workspace }}/build/output/boot-inputs/usr/bin/busybox
+          SYSTEMD_BOOT_EFI: ${{ github.workspace }}/build/output/boot-inputs/usr/lib/systemd/boot/efi/systemd-bootx64.efi
+          KERNEL_IMAGE: ${{ github.workspace }}/build/output/bzImage
+          INITRD_IMAGE: ${{ github.workspace }}/build/output/live-initrd.img
+          ROOTFS_IMAGE: ${{ github.workspace }}/build/output/rootfs.squashfs
+        run: |
+          bash build/make-initramfs.sh
+          bash bin/build.sh --local
+      - uses: actions/upload-artifact@v4
+        with:
+          name: personalos-development-iso
+          path: |
+            build/output/PersonalOS-x86_64.iso
+            build/output/PersonalOS-x86_64.iso.sha256
+          if-no-files-found: error
+      - name: Publish experimental ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION)
+          gh release create "v$version" build/output/PersonalOS-x86_64.iso build/output/PersonalOS-x86_64.iso.sha256 --target "$GITHUB_SHA" --title "PersonalOS $version" --notes 'Experimental UEFI live ISO. Boot and installation not yet validated.' --prerelease
