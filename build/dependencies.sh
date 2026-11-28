@@ -24,6 +24,9 @@ make -C "$work/libcap" DESTDIR="$root" prefix=/usr lib=lib PAM_CAP=no GOLANG=no 
 # Static console utilities; no host distribution binaries copied.
 cp -a "$src/busybox" "$work/busybox"
 make -C "$work/busybox" defconfig
+# The legacy tc applet uses CBQ definitions absent from current Linux UAPI.
+sed -i 's/^CONFIG_TC=y$/# CONFIG_TC is not set/' "$work/busybox/.config"
+grep -Fxq '# CONFIG_TC is not set' "$work/busybox/.config"
 sed -i 's/^# CONFIG_STATIC is not set$/CONFIG_STATIC=y/' "$work/busybox/.config"
 make -C "$work/busybox" -j"$JOBS" CROSS_COMPILE="$TARGET-" EXTRA_CFLAGS="--sysroot=$root" EXTRA_LDFLAGS="--sysroot=$root" busybox
 install -m 0755 "$work/busybox/busybox" "$root/usr/bin/busybox"
