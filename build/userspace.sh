@@ -11,6 +11,7 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 SOURCES="$(realpath "$SOURCES")"
 TOOLCHAIN="$(realpath "$TOOLCHAIN")"
 export PATH="$TOOLCHAIN/bin:$PATH" LC_ALL=C TZ=UTC
+export TARGET JOBS
 export SOURCE_DATE_EPOCH
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -38,11 +39,10 @@ export PKG_CONFIG_SYSROOT_DIR="$root"
 export PKG_CONFIG_LIBDIR="$root/usr/lib/pkgconfig:$root/usr/share/pkgconfig"
 # A pinned dependency builder supplies the systemd prerequisites and console tools.
 # Its interface is deliberately explicit: no distro binary packages in the target.
-: "${DEPENDENCY_BUILDER:?Path to audited source dependency builder}"
-[[ -x "$DEPENDENCY_BUILDER" ]]
-"$DEPENDENCY_BUILDER" "$root" "$SOURCES" "$TOOLCHAIN"
+bash "$repo/build/dependencies.sh" "$root" "$SOURCES" "$TOOLCHAIN"
 # Meson cross file must describe the same compiler/sysroot and prohibit host libraries.
-: "${SYSTEMD_CROSS_FILE:?Path to Meson cross configuration for this exact sysroot}"
+SYSTEMD_CROSS_FILE="$work/systemd.cross"
+python3 "$repo/build/meson-cross.py" "$root" "$TARGET" "$SYSTEMD_CROSS_FILE"
 meson setup "$work/systemd" "$SOURCES/systemd" --cross-file "$SYSTEMD_CROSS_FILE" --prefix=/usr --libdir=lib -Dmode=release -Dtests=false
 meson compile -C "$work/systemd" -j "$JOBS"
 DESTDIR="$root" meson install -C "$work/systemd" --no-rebuild
