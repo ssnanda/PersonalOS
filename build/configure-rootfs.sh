@@ -20,4 +20,17 @@ for unit in systemd-networkd.service systemd-resolved.service; do
 done
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$root/etc/resolv.conf"
 ln -sfn /usr/lib/systemd/system/multi-user.target "$root/etc/systemd/system/default.target"
+cat > "$root/etc/systemd/system/personalos-boot-success.service" <<'EOF'
+[Unit]
+Description=Report a successful PersonalOS boot
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sh -c 'echo PERSONALOS_BOOT_OK >/dev/console'
+
+[Install]
+WantedBy=multi-user.target
+EOF
+ln -sfn ../personalos-boot-success.service "$root/etc/systemd/system/multi-user.target.wants/personalos-boot-success.service"
 # Login remains locked until a separate installer/provisioning step creates a user.

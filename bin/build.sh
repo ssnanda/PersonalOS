@@ -1,29 +1,48 @@
 #!/usr/bin/env bash
-# Build and publish an assembled PersonalOS ISO from verified inputs.
+# Dispatch the validated GitHub ISO build, or assemble locally on Linux.
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
-publish=true
+mode=remote
 case "${1:-}" in
-  --local) publish=false ;;
-  --help|-h) echo 'Usage: bash bin/build.sh [--local]'; exit 0 ;;
+  --local) mode=local ;;
+  --help|-h)
+    echo 'Usage: ./bin/build.sh [--local]'
+    echo '  default: dispatch the GitHub Actions ISO build for the current branch'
+    echo '  --local: assemble and verify locally on an x86_64 Linux host'
+    exit 0
+    ;;
   '') ;;
   *) echo 'ERROR: unknown option.' >&2; exit 2 ;;
 esac
 version="$(tr -d '[:space:]' < VERSION)"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-if [[ "$(uname -s)" != Linux ]]; then
-  echo 'ERROR: ISO assembly requires Linux. Use a Linux VM or runner.' >&2
-  exit 1
-fi
-if [[ "$publish" == true ]]; then
-  command -v gh >/dev/null
+if [[ "$mode" == remote ]]; then
+  command -v gh >/dev/null || { echo 'ERROR: GitHub CLI (gh) is required.' >&2; exit 1; }
   gh auth status
   [[ -z "$(git status --porcelain)" ]] || { echo 'ERROR: commit changes first.' >&2; exit 1; }
+  branch="$(git symbolic-ref --quiet --short HEAD)" || { echo 'ERROR: detached HEAD.' >&2; exit 1; }
+  upstream="$(git rev-parse --abbrev-ref '@{upstream}' 2>/dev/null)" || {
+    echo "ERROR: $branch has no upstream branch; push it first." >&2
+    exit 1
+  }
+  [[ "$(git rev-parse HEAD)" == "$(git rev-parse "$upstream")" ]] || {
+    echo "ERROR: local HEAD differs from $upstream; push the commit first." >&2
+    exit 1
+  }
+  gh workflow run iso.yml --ref "$branch"
+  echo "Triggered the Development ISO build for $branch."
+  echo 'Follow it with: gh run watch'
+  exit 0
 fi
+
+[[ "$(uname -s)" == Linux && "$(uname -m)" == x86_64 ]] || {
+  echo 'ERROR: local ISO assembly requires x86_64 Linux.' >&2
+  exit 1
+}
+export KERNEL_CONFIG="${KERNEL_CONFIG:-build/output/kernel.config}"
+bash build/verify-boot-inputs.sh
 bash build/assemble-iso.sh
 iso=build/output/PersonalOS-x86_64.iso
 (cd build/output && sha256sum -c PersonalOS-x86_64.iso.sha256)
-if [[ "$publish" == true ]]; then
-  gh release create "v$version" "$iso" "$iso.sha256" --repo ssnanda/PersonalOS --target "$(git rev-parse HEAD)" --title "PersonalOS $version" --notes 'Experimental live ISO; boot and installation not yet validated.' --prerelease
-fi
+bash build/validate-qemu-boot.sh "$iso"
 echo "PersonalOS $version | $iso"

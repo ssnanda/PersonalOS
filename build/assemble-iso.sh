@@ -25,8 +25,13 @@ mmd -i "$esp" ::/EFI ::/EFI/BOOT ::/loader ::/loader/entries
 mcopy -i "$esp" "$SYSTEMD_BOOT_EFI" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$esp" "$KERNEL_IMAGE" ::/vmlinuz
 mcopy -i "$esp" "$INITRD_IMAGE" ::/initrd.img
-printf 'default personalos.conf\ntimeout 3\neditor no\n' > "$work/loader.conf"
-printf 'title PersonalOS Live\nlinux /vmlinuz\ninitrd /initrd.img\noptions personalos.live=1\n' > "$work/personalos.conf"
+printf 'default personalos.conf\ntimeout 5\neditor yes\n' > "$work/loader.conf"
+printf '%s\n' \
+  'title PersonalOS Live' \
+  'linux /vmlinuz' \
+  'initrd /initrd.img' \
+  'options personalos.live=1 personalos.debug=1 loglevel=7 ignore_loglevel earlycon=uart8250,io,0x3f8,115200n8 console=tty0 console=ttyS0,115200n8 systemd.log_target=console systemd.log_level=debug systemd.show_status=yes' \
+  > "$work/personalos.conf"
 mcopy -i "$esp" "$work/loader.conf" ::/loader/loader.conf
 mcopy -i "$esp" "$work/personalos.conf" ::/loader/entries/personalos.conf
 output="$root/build/output/PersonalOS-x86_64.iso"

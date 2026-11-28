@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate shell scripts
-        run: bash -n build/kernel.sh && bash -n tools/run-macos.sh
+        run: bash -n build/kernel.sh build/assemble-iso.sh build/make-initramfs.sh build/verify-boot-inputs.sh build/validate-qemu-boot.sh bin/build.sh tools/run-macos.sh
       - name: Compile installer scaffold
         run: cargo check --manifest-path installer/Cargo.toml
       - name: Compile and run monitor prototype

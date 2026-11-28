@@ -2,11 +2,16 @@
 # Live initramfs entry point. Requires static BusyBox, mount utilities and
 # built-in kernel support for ISO9660, squashfs, overlayfs and VM storage.
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
-fail() { echo "PersonalOS live boot: $*" >&2; exec sh; }
+log() { echo "PersonalOS live boot: $*" >/dev/console; }
+fail() { log "ERROR: $*"; exec sh; }
 mkdir -p /proc /sys /dev /run /media /lower /rw /newroot
 mount -t proc proc /proc || fail "cannot mount proc"
 mount -t sysfs sysfs /sys || fail "cannot mount sysfs"
 mount -t devtmpfs devtmpfs /dev || fail "cannot mount devtmpfs"
+case " $(cat /proc/cmdline 2>/dev/null) " in
+  *' personalos.debug=1 '*) set -x ;;
+esac
+log "starting initramfs"
 mount -t tmpfs tmpfs /rw || fail "cannot allocate writable layer"
 found=
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
@@ -21,6 +26,7 @@ for attempt in 1 2 3 4 5 6 7 8 9 10; do
   sleep 1
 done
 [ "$found" = yes ] || fail "live media not found"
+log "found live media"
 mount -t squashfs -o loop,ro /media/rootfs.squashfs /lower || fail "cannot mount root filesystem"
 mkdir -p /rw/upper /rw/work
 mount -t overlay overlay -o lowerdir=/lower,upperdir=/rw/upper,workdir=/rw/work /newroot || fail "cannot create live root"
@@ -32,4 +38,5 @@ mount --move /media /newroot/run/live/media || fail "cannot preserve live media"
 mount --move /lower /newroot/run/live/lower || fail "cannot preserve base filesystem"
 mount --move /rw /newroot/run/live/rw || fail "cannot preserve writable layer"
 for dir in dev proc sys; do mount --move "/$dir" "/newroot/$dir" || fail "cannot move $dir"; done
+log "switching to system root"
 exec switch_root /newroot /sbin/init

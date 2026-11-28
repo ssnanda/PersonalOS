@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/iso.yml'
 permissions:
-  contents: write
+  contents: read
   actions: read
 jobs:
   iso:
@@ -41,9 +41,20 @@ jobs:
           KERNEL_IMAGE: ${{ github.workspace }}/build/output/bzImage
           INITRD_IMAGE: ${{ github.workspace }}/build/output/live-initrd.img
           ROOTFS_IMAGE: ${{ github.workspace }}/build/output/rootfs.squashfs
+          KERNEL_CONFIG: ${{ github.workspace }}/build/output/kernel.config
         run: |
           bash build/make-initramfs.sh
           bash bin/build.sh --local
+      - name: Validate live boot in QEMU
+        timeout-minutes: 3
+        run: bash build/validate-qemu-boot.sh
+      - name: Upload QEMU serial log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: personalos-qemu-boot-log
+          path: build/output/qemu-boot.log
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: personalos-development-iso
@@ -51,9 +62,3 @@ jobs:
             build/output/PersonalOS-x86_64.iso
             build/output/PersonalOS-x86_64.iso.sha256
           if-no-files-found: error
-      - name: Publish experimental ISO
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(cat VERSION)
-          gh release create "v$version" build/output/PersonalOS-x86_64.iso build/output/PersonalOS-x86_64.iso.sha256 --target "$GITHUB_SHA" --title "PersonalOS $version" --notes 'Experimental UEFI live ISO. Boot and installation not yet validated.' --prerelease
