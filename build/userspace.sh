@@ -51,7 +51,7 @@ import pathlib, sys
 p = pathlib.Path(sys.argv[1])
 s = p.read_text()
 old = "        is_fuzz = name.startswith('fuzz-')\n"
-new = old + "        if (is_fuzz and not want_fuzz_tests and not fuzzer_build) or name.startswith('test-')\n                continue\n        endif\n"
+new = old + "        if (is_fuzz and not want_fuzz_tests and not fuzzer_build) or (name.startswith('test-') and name != 'test-dlopen')\n                continue\n        endif\n"
 alias = "alias_target('fuzzers', fuzzer_exes)"
 if s.count(old) != 1 or s.count(alias) != 1:
     raise SystemExit("Unexpected systemd Meson layout; review release-only patch")
