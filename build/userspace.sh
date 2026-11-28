@@ -43,7 +43,21 @@ bash "$repo/build/dependencies.sh" "$root" "$SOURCES" "$TOOLCHAIN"
 # Meson cross file must describe the same compiler/sysroot and prohibit host libraries.
 SYSTEMD_CROSS_FILE="$work/systemd.cross"
 python3 "$repo/build/meson-cross.py" "$root" "$TARGET" "$SYSTEMD_CROSS_FILE"
-meson setup "$work/systemd" "$SOURCES/systemd" --cross-file "$SYSTEMD_CROSS_FILE" --prefix=/usr --libdir=lib -Dmode=release -Dtests=false -Dfuzz-tests=false
+# Exclude fuzz executables entirely from this release-only build.
+# Upstream v259.10 still defines them when fuzz regression tests are disabled.
+cp -a "$SOURCES/systemd" "$work/systemd-source"
+python3 - "$work/systemd-source/meson.build" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+old = "        is_fuzz = name.startswith('fuzz-')\n"
+new = old + "        if is_fuzz and not want_fuzz_tests and not fuzzer_build\n                continue\n        endif\n"
+alias = "alias_target('fuzzers', fuzzer_exes)"
+if s.count(old) != 1 or s.count(alias) != 1:
+    raise SystemExit("Unexpected systemd Meson layout; review release-only patch")
+p.write_text(s.replace(old, new).replace(alias, "if fuzzer_exes.length() > 0\n        " + alias + "\nendif"))
+PY
+meson setup "$work/systemd" "$work/systemd-source" --cross-file "$SYSTEMD_CROSS_FILE" --prefix=/usr --libdir=lib -Dmode=release -Dtests=false -Dfuzz-tests=false
 meson compile -C "$work/systemd" -j "$JOBS"
 DESTDIR="$root" meson install -C "$work/systemd" --no-rebuild
 bash "$repo/build/configure-rootfs.sh" "$root"
