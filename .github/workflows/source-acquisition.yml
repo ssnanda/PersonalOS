@@ -1,0 +1,18 @@
+name: Source acquisition validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'build/source-lock.json'
+      - 'build/acquire-sources.py'
+      - '.github/workflows/source-acquisition.yml'
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify candidate source archives
+        run: python3 build/acquire-sources.py build/source-lock.json "$RUNNER_TEMP/personalos-sources"
