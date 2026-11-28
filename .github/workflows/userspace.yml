@@ -25,7 +25,10 @@ jobs:
       - name: Prepare generated configure scripts
         run: |
           cd "$RUNNER_TEMP/personalos-sources/libcap-ng"
-          if [ ! -x configure ]; then autoreconf -fi; fi
+          if [ ! -x configure ]; then
+            test -e NEWS || touch NEWS
+            autoreconf -fi
+          fi
       - name: Attempt source-built root filesystem
         env:
           TOOLCHAIN: /usr
