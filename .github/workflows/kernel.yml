@@ -1,0 +1,33 @@
+name: Development kernel build
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'build/kernel-from-lock.sh'
+      - 'build/kernel-live.config.fragment'
+      - 'build/source-lock.json'
+      - 'build/acquire-sources.py'
+      - '.github/workflows/kernel.yml'
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev dwarves
+      - name: Build development kernel
+        env:
+          SOURCE_DATE_EPOCH: '1795737600'
+          JOBS: '2'
+        run: bash build/kernel-from-lock.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: personalos-development-kernel
+          path: |
+            build/output/bzImage
+            build/output/kernel.config
+            build/output/kernel.sha256
+          if-no-files-found: error
