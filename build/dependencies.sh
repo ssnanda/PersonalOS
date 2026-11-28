@@ -16,6 +16,8 @@ autobuild() (
   make -j"$JOBS"
   make DESTDIR="$root" install
 )
+autobuild libxcrypt --disable-static --disable-obsolete-api
+test -f "$root/usr/include/crypt.h"
 autobuild libcap-ng --without-python
 autobuild util-linux --disable-all-programs --enable-libblkid --enable-libmount --enable-libuuid --disable-nls
 cp -a "$src/libcap" "$work/libcap"
