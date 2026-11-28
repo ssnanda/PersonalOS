@@ -43,7 +43,7 @@ bash "$repo/build/dependencies.sh" "$root" "$SOURCES" "$TOOLCHAIN"
 # Meson cross file must describe the same compiler/sysroot and prohibit host libraries.
 SYSTEMD_CROSS_FILE="$work/systemd.cross"
 python3 "$repo/build/meson-cross.py" "$root" "$TARGET" "$SYSTEMD_CROSS_FILE"
-meson setup "$work/systemd" "$SOURCES/systemd" --cross-file "$SYSTEMD_CROSS_FILE" --prefix=/usr --libdir=lib -Dmode=release -Dtests=false
+meson setup "$work/systemd" "$SOURCES/systemd" --cross-file "$SYSTEMD_CROSS_FILE" --prefix=/usr --libdir=lib -Dmode=release -Dtests=false -Dfuzz-tests=false
 meson compile -C "$work/systemd" -j "$JOBS"
 DESTDIR="$root" meson install -C "$work/systemd" --no-rebuild
 bash "$repo/build/configure-rootfs.sh" "$root"
