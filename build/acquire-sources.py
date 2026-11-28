@@ -8,6 +8,8 @@ import re
 import shutil
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -35,10 +37,18 @@ def main():
         with tempfile.TemporaryDirectory(dir=dest) as tmp:
             tmp = pathlib.Path(tmp)
             archive = tmp / "source.tar"
-            with urllib.request.urlopen(url, timeout=60) as response, archive.open("wb") as out:
-                if urllib.parse.urlsplit(response.geturl()).scheme != "https":
-                    raise ValueError("Insecure redirect")
-                shutil.copyfileobj(response, out)
+            for attempt in range(5):
+                try:
+                    with urllib.request.urlopen(url, timeout=120) as response, archive.open("wb") as out:
+                        if urllib.parse.urlsplit(response.geturl()).scheme != "https":
+                            raise ValueError("Insecure redirect")
+                        shutil.copyfileobj(response, out)
+                    break
+                except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                    if attempt == 4:
+                        raise
+                    print(f"Download failed for {name}: {exc}; retrying", flush=True)
+                    time.sleep(2 ** (attempt + 1))
             with archive.open("rb") as f:
                 actual = hashlib.file_digest(f, "sha256").hexdigest()
             if actual != digest:
