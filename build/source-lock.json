@@ -49,6 +49,13 @@
       "url": "https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz",
       "sha256": "fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec",
       "checksum_reference": "https://fossies.org/linux/misc/util-linux-2.42.4.tar.xz/"
+    },
+    {
+      "name": "libxcrypt",
+      "version": "4.4.38",
+      "url": "https://github.com/besser82/libxcrypt/releases/download/v4.4.38/libxcrypt-4.4.38.tar.xz",
+      "sha256": "80304b9c306ea799327f01d9a7549bdb28317789182631f1b54f4511b4206dd6",
+      "checksum_reference": "https://lists.buildroot.org/pipermail/buildroot/2025-January/770877.html"
     }
   ]
 }
