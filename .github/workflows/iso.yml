@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 jobs:
@@ -100,11 +100,46 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: 12 - Clean up older ISO workflow runs
+      - name: 12 - Publish validated ISO to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          tag="v$version"
+          iso="build/output/PersonalOS-x86_64.iso"
+          checksum="$iso.sha256"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$iso" "$checksum" --clobber
+            gh release edit "$tag" \
+              --title "PersonalOS $version" \
+              --notes 'UEFI live ISO with automated OVMF/QEMU boot validation.' \
+              --latest
+          else
+            gh release create "$tag" "$iso" "$checksum" \
+              --verify-tag \
+              --title "PersonalOS $version" \
+              --notes 'UEFI live ISO with automated OVMF/QEMU boot validation.' \
+              --latest
+          fi
+
+      - name: 13 - Clean up older releases and workflow runs
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          current_tag="v$(tr -d '[:space:]' < VERSION)"
+          if gh release view "$current_tag" >/dev/null 2>&1; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[].tag_name' |
+            while read -r release_tag; do
+              if [ "$release_tag" != "$current_tag" ]; then
+                echo "Deleting old release $release_tag and its ISO assets"
+                gh release delete "$release_tag" --yes
+              fi
+            done
+          else
+            echo "Current release $current_tag was not published; preserving existing releases."
+          fi
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/iso.yml/runs?per_page=100" \
             --jq '.workflow_runs[].id' |
           while read -r run_id; do

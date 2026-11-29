@@ -33,6 +33,6 @@ grep -Fxq '# CONFIG_TC is not set' "$work/busybox/.config"
 sed -i 's/^# CONFIG_STATIC is not set$/CONFIG_STATIC=y/' "$work/busybox/.config"
 make -C "$work/busybox" -j"$JOBS" CROSS_COMPILE="$TARGET-" EXTRA_CFLAGS="--sysroot=$root" EXTRA_LDFLAGS="--sysroot=$root" busybox
 install -m 0755 "$work/busybox/busybox" "$root/usr/bin/busybox"
-for app in sh ls cat cp mv mkdir rm mount umount login getty; do
+for app in sh ls cat cp mv mkdir rm mount umount login getty grep modprobe; do
   ln -sfn busybox "$root/usr/bin/$app"
 done

@@ -22,6 +22,8 @@ if [[ "$mode" == remote ]]; then
   if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
     "$PWD/bin/bump.sh" --if-dirty
   fi
+  version="$(tr -d '[:space:]' < VERSION)"
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
   [[ -z "$(git status --porcelain --untracked-files=normal)" ]] || {
     echo 'ERROR: bump completed but the working tree is still dirty.' >&2
     exit 1
@@ -60,7 +62,9 @@ if [[ "$mode" == remote ]]; then
     exit "$run_status"
   fi
   gh run view "$run_id"
-  echo "Validated ISO artifact is ready. Download it with: gh run download $run_id --name personalos-development-iso"
+  release_url="$(gh release view "v$version" --json url --jq '.url')"
+  echo "Validated ISO release is ready: $release_url"
+  echo "Actions artifact download: gh run download $run_id --name personalos-development-iso"
   exit 0
 fi
 
